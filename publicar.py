@@ -33,6 +33,19 @@ def chamar(metodo, caminho, **params):
         sys.exit(f"Erro da API ({e.code}): {e.read().decode()[:500]}")
 
 
+def conta_ig():
+    """ID da conta do Instagram. Com token do Facebook, descobre pela Página vinculada."""
+    if not os.environ.get("IG_TOKEN", "").startswith("EAA"):
+        return os.environ["IG_USER_ID"]
+    pags = chamar("GET", "me/accounts", fields="name,instagram_business_account{id,username}").get("data", [])
+    for p in pags:
+        ig = p.get("instagram_business_account")
+        if ig:
+            print(f"Página '{p['name']}' -> Instagram @{ig.get('username')} ({ig['id']})")
+            return ig["id"]
+    sys.exit(f"Nenhuma Página com Instagram vinculado foi encontrada para este token. Páginas vistas: {[p.get('name') for p in pags]}")
+
+
 def aguardar(container):
     for _ in range(60):  # até ~10 min (o vídeo precisa ser processado)
         st = chamar("GET", container, fields="status_code,status")
@@ -79,12 +92,12 @@ def main():
     print(f"{a.tipo} {a.data}: {arquivos}\nURL base: {base}\nLegenda ({len(legenda)} caracteres):\n{legenda}\n")
     if a.teste:
         if os.environ.get("IG_TOKEN"):
-            conta = chamar("GET", os.environ["IG_USER_ID"], fields="username")
+            conta = chamar("GET", conta_ig(), fields="username")
             print("Conexão com a API OK, conta:", conta.get("username"))
         print("MODO TESTE: nada foi publicado.")
         return
 
-    uid = os.environ["IG_USER_ID"]
+    uid = conta_ig()
     if a.tipo == "video":
         c = chamar("POST", f"{uid}/media", media_type="REELS", video_url=f"{base}/video.mp4",
                    caption=legenda, share_to_feed="true")["id"]
