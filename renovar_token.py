@@ -1,20 +1,24 @@
-"""Renova o token do Instagram (vale 60 dias). Com GH_PAT, grava o token novo no secret IG_TOKEN do repositório."""
-import base64, json, os, sys, urllib.request
-from nacl import encoding, public
+"""Confere a validade do token.
+- Token do login com Facebook (EAA...): avisa (falha o workflow, e o GitHub manda e-mail) quando faltam 7 dias ou menos.
+- Token do login do Instagram: renova por mais 60 dias.
+"""
+import datetime, json, os, sys, urllib.request
 
 tok = os.environ["IG_TOKEN"]
-with urllib.request.urlopen(f"https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token={tok}") as r:
-    novo = json.load(r)
-print("Token renovado; expira em", round(novo["expires_in"] / 86400), "dias")
-
-pat, repo = os.environ.get("GH_PAT"), os.environ["GITHUB_REPOSITORY"]
-if not pat:
-    print("Sem GH_PAT: a validade foi estendida, mas o secret não foi atualizado.")
-    sys.exit(0)
-h = {"Authorization": f"Bearer {pat}", "Accept": "application/vnd.github+json"}
-with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/secrets/public-key", headers=h)) as r:
-    k = json.load(r)
-cx = public.SealedBox(public.PublicKey(k["key"].encode(), encoding.Base64Encoder())).encrypt(novo["access_token"].encode())
-body = json.dumps({"encrypted_value": base64.b64encode(cx).decode(), "key_id": k["key_id"]}).encode()
-urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/actions/secrets/IG_TOKEN", data=body, headers=h, method="PUT"))
-print("Secret IG_TOKEN atualizado.")
+if tok.startswith("EAA"):
+    with urllib.request.urlopen(f"https://graph.facebook.com/debug_token?input_token={tok}&access_token={tok}") as r:
+        d = json.load(r)["data"]
+    if not d.get("is_valid"):
+        sys.exit("O token IG_TOKEN não é mais válido. Gere um novo e atualize o secret.")
+    exp = d.get("data_access_expires_at") if not d.get("expires_at") else d["expires_at"]
+    if not exp:
+        print("Token sem data de expiração.")
+        sys.exit(0)
+    dias = (datetime.datetime.fromtimestamp(exp) - datetime.datetime.now()).days
+    print(f"Token válido por mais {dias} dias.")
+    if dias <= 7:
+        sys.exit(f"ATENÇÃO: o token vence em {dias} dias. Gere um novo (Graph API Explorer > Extend Access Token) e atualize o secret IG_TOKEN.")
+else:
+    with urllib.request.urlopen(f"https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token={tok}") as r:
+        novo = json.load(r)
+    print("Token renovado; expira em", round(novo["expires_in"] / 86400), "dias")

@@ -10,7 +10,11 @@ Variáveis: IG_TOKEN, IG_USER_ID, PAGES_URL (ex.: https://usuario.github.io/king
 import argparse, datetime, json, os, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
 from zoneinfo import ZoneInfo
 
-API = "https://graph.instagram.com/v23.0"
+def api():
+    # token do login com Facebook (EAA...) usa graph.facebook.com; token do login do Instagram usa graph.instagram.com
+    return "https://graph.facebook.com/v23.0" if os.environ.get("IG_TOKEN", "").startswith("EAA") else "https://graph.instagram.com/v23.0"
+
+
 RAIZ = pathlib.Path(__file__).parent
 TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -19,9 +23,9 @@ def chamar(metodo, caminho, **params):
     params["access_token"] = os.environ["IG_TOKEN"]
     dados = urllib.parse.urlencode(params)
     if metodo == "GET":
-        req = urllib.request.Request(f"{API}/{caminho}?{dados}")
+        req = urllib.request.Request(f"{api()}/{caminho}?{dados}")
     else:
-        req = urllib.request.Request(f"{API}/{caminho}", data=dados.encode(), method="POST")
+        req = urllib.request.Request(f"{api()}/{caminho}", data=dados.encode(), method="POST")
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.load(r)
@@ -74,6 +78,9 @@ def main():
 
     print(f"{a.tipo} {a.data}: {arquivos}\nURL base: {base}\nLegenda ({len(legenda)} caracteres):\n{legenda}\n")
     if a.teste:
+        if os.environ.get("IG_TOKEN"):
+            conta = chamar("GET", os.environ["IG_USER_ID"], fields="username")
+            print("Conexão com a API OK, conta:", conta.get("username"))
         print("MODO TESTE: nada foi publicado.")
         return
 

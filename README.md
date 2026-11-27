@@ -8,6 +8,6 @@ Fila de publicações automáticas do Instagram @kingquestofc.
 As mídias são servidas pelo GitHub Pages (a API do Instagram exige URL pública).
 Depois de publicar, o workflow grava `publicado-video.json` / `publicado-carrossel.json` na pasta do dia para não repetir.
 
-Secrets: `IG_TOKEN`, `IG_USER_ID` e, opcional, `GH_PAT` (permite que a renovação do token atualize o secret sozinha).
+Secrets: `IG_TOKEN` e `IG_USER_ID`. O workflow "Conferir token" avisa (por e-mail do GitHub) quando o token estiver perto de vencer.
 
 Teste manual: Actions › Publicar no Instagram › Run workflow (com "Modo teste" marcado).
