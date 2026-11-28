@@ -120,7 +120,10 @@ def main():
         c = chamar("POST", f"{uid}/media", media_type="CAROUSEL", children=",".join(filhos), caption=legenda)["id"]
     aguardar(c)
     pub = chamar("POST", f"{uid}/media_publish", creation_id=c)
-    marca.write_text(json.dumps({"id": pub.get("id"), "em": datetime.datetime.now(TZ).isoformat()}), encoding="utf-8")
+    marca.write_text(json.dumps({"id": pub.get("id"), "em": datetime.datetime.now(TZ).isoformat(), "arquivos": arquivos}), encoding="utf-8")
+    # libera espaço: a mídia já está no Instagram (o GitHub Pages tem limite de 1 GB)
+    for f in arquivos:
+        (pasta / f).unlink(missing_ok=True)
     print("Publicado:", pub)
 
 
