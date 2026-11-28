@@ -1,16 +1,18 @@
 name: Publicar no Instagram
 on:
   schedule:
-    - cron: "0 12 * * *"   # 9h (Brasília) -> Reels da questão do dia
-    - cron: "0 17 * * *"   # 14h (Brasília) -> carrossel
+    - cron: "0 12 * * *"   # 09h (Brasília) -> questão de simulado em vídeo
+    - cron: "0 15 * * *"   # 12h (Brasília) -> questão de simulado em carrossel
+    - cron: "0 19 * * *"   # 16h (Brasília) -> questão do dia em vídeo
+    - cron: "0 23 * * *"   # 20h (Brasília) -> questão da noite em carrossel
   workflow_dispatch:
     inputs:
-      tipo:
-        description: "video ou carrossel"
+      horario:
+        description: "Qual horário publicar"
         required: true
-        default: video
+        default: 09h-simulado-video
         type: choice
-        options: [video, carrossel]
+        options: [09h-simulado-video, 12h-simulado-carrossel, 16h-questao-do-dia, 20h-questao-da-noite]
       data:
         description: "AAAA-MM-DD (vazio = hoje)"
         required: false
@@ -38,14 +40,20 @@ jobs:
           PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
           EVENTO: ${{ github.event_name }}
           AGENDA: ${{ github.event.schedule }}
-          IN_TIPO: ${{ inputs.tipo }}
+          IN_HORARIO: ${{ inputs.horario }}
           IN_DATA: ${{ inputs.data }}
           IN_TESTE: ${{ inputs.teste }}
         run: |
           if [ "$EVENTO" = "schedule" ]; then
-            if [ "$AGENDA" = "0 12 * * *" ]; then python publicar.py video; else python publicar.py carrossel; fi
+            case "$AGENDA" in
+              "0 12 * * *") H=09h-simulado-video ;;
+              "0 15 * * *") H=12h-simulado-carrossel ;;
+              "0 19 * * *") H=16h-questao-do-dia ;;
+              *)            H=20h-questao-da-noite ;;
+            esac
+            python publicar.py $H
           else
-            ARGS="$IN_TIPO"
+            ARGS="$IN_HORARIO"
             if [ -n "$IN_DATA" ]; then ARGS="$ARGS --data $IN_DATA"; fi
             if [ "$IN_TESTE" = "true" ]; then ARGS="$ARGS --teste"; fi
             python publicar.py $ARGS

@@ -1,10 +1,12 @@
 """Publica no Instagram (@kingquestofc) o post do dia que está na fila.
 
 Estrutura da fila (servida pelo GitHub Pages):
-  fila/AAAA-MM-DD/video.mp4              + legenda-video.txt      -> Reels às 9h
-  fila/AAAA-MM-DD/carrossel-1.jpg ... -N + legenda-carrossel.txt  -> carrossel às 14h
+  fila/AAAA-MM-DD/09h-simulado-video/      video.mp4 + legenda.txt
+  fila/AAAA-MM-DD/12h-simulado-carrossel/  carrossel-1.jpg ... -N + legenda.txt
+  fila/AAAA-MM-DD/16h-questao-do-dia/      video.mp4 + legenda.txt
+  fila/AAAA-MM-DD/20h-questao-da-noite/    carrossel-1.jpg ... -N + legenda.txt
 
-Uso: python publicar.py video|carrossel [--data AAAA-MM-DD] [--teste]
+Uso: python publicar.py <horario> [--data AAAA-MM-DD] [--teste]
 Variáveis: IG_TOKEN, IG_USER_ID, PAGES_URL (ex.: https://usuario.github.io/kingquest-postagens)
 """
 import argparse, datetime, json, os, pathlib, sys, time, urllib.error, urllib.parse, urllib.request
@@ -57,27 +59,37 @@ def aguardar(container):
     sys.exit("Tempo esgotado esperando o Instagram processar a mídia.")
 
 
+# horários (Brasília) -> pasta dentro de fila/AAAA-MM-DD/
+HORARIOS = {
+    "09h-simulado-video": "video",       # questão de simulado em vídeo
+    "12h-simulado-carrossel": "carrossel",  # questão de simulado em carrossel
+    "16h-questao-do-dia": "video",       # questão do dia em vídeo
+    "20h-questao-da-noite": "carrossel",  # questão da noite em carrossel
+}
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("tipo", choices=["video", "carrossel"])
+    ap.add_argument("horario", choices=list(HORARIOS))
     ap.add_argument("--data", default=datetime.datetime.now(TZ).strftime("%Y-%m-%d"))
     ap.add_argument("--teste", action="store_true", help="mostra o que seria publicado, sem publicar")
     a = ap.parse_args()
+    a.tipo = HORARIOS[a.horario]
 
-    pasta = RAIZ / "fila" / a.data
-    marca = pasta / f"publicado-{a.tipo}.json"
+    pasta = RAIZ / "fila" / a.data / a.horario
+    marca = pasta / "publicado.json"
     if not pasta.exists():
-        print(f"Nada na fila para {a.data}.")
+        print(f"Nada na fila para {a.data} {a.horario}.")
         return
     if marca.exists():
-        print(f"{a.tipo} de {a.data} já foi publicado.")
+        print(f"{a.horario} de {a.data} já foi publicado.")
         return
-    leg = pasta / f"legenda-{a.tipo}.txt"
+    leg = pasta / "legenda.txt"
     if not leg.exists():
-        print(f"Sem {leg.name} em {a.data}; nada a publicar.")
+        print(f"Sem legenda.txt em {a.data}/{a.horario}; nada a publicar.")
         return
     legenda = leg.read_text(encoding="utf-8").strip()
-    base = os.environ.get("PAGES_URL", "").rstrip("/") + f"/fila/{a.data}"
+    base = os.environ.get("PAGES_URL", "").rstrip("/") + f"/fila/{a.data}/{a.horario}"
 
     if a.tipo == "video":
         arquivos = ["video.mp4"]
@@ -89,7 +101,7 @@ def main():
         if not (pasta / f).exists():
             sys.exit(f"Arquivo ausente: {pasta / f}")
 
-    print(f"{a.tipo} {a.data}: {arquivos}\nURL base: {base}\nLegenda ({len(legenda)} caracteres):\n{legenda}\n")
+    print(f"{a.horario} {a.data}: {arquivos}\nURL base: {base}\nLegenda ({len(legenda)} caracteres):\n{legenda}\n")
     if a.teste:
         if os.environ.get("IG_TOKEN"):
             conta = chamar("GET", conta_ig(), fields="username")
