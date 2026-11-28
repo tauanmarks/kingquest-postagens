@@ -101,6 +101,8 @@ def main():
         if not (pasta / f).exists():
             sys.exit(f"Arquivo ausente: {pasta / f}")
 
+    if a.tipo == "carrossel":
+        print("Stories:", sorted(p.name for p in pasta.glob("story-*.jpg")))
     print(f"{a.horario} {a.data}: {arquivos}\nURL base: {base}\nLegenda ({len(legenda)} caracteres):\n{legenda}\n")
     if a.teste:
         if os.environ.get("IG_TOKEN"):
@@ -120,11 +122,22 @@ def main():
         c = chamar("POST", f"{uid}/media", media_type="CAROUSEL", children=",".join(filhos), caption=legenda)["id"]
     aguardar(c)
     pub = chamar("POST", f"{uid}/media_publish", creation_id=c)
-    marca.write_text(json.dumps({"id": pub.get("id"), "em": datetime.datetime.now(TZ).isoformat(), "arquivos": arquivos}), encoding="utf-8")
-    # libera espaço: a mídia já está no Instagram (o GitHub Pages tem limite de 1 GB)
-    for f in arquivos:
-        (pasta / f).unlink(missing_ok=True)
     print("Publicado:", pub)
+    # carrossel: republica cada página como story (mesma arte, no formato vertical)
+    stories = sorted(p.name for p in pasta.glob("story-*.jpg")) if a.tipo == "carrossel" else []
+    feitos = []
+    for f in stories:
+        try:
+            s = chamar("POST", f"{uid}/media", media_type="STORIES", image_url=f"{base}/{f}")["id"]
+            aguardar(s)
+            feitos.append(chamar("POST", f"{uid}/media_publish", creation_id=s).get("id"))
+            print("Story publicado:", f)
+        except SystemExit as e:  # falha num story não desfaz o post
+            print("Falha no story", f, e)
+    marca.write_text(json.dumps({"id": pub.get("id"), "stories": feitos, "em": datetime.datetime.now(TZ).isoformat(), "arquivos": arquivos + stories}), encoding="utf-8")
+    # libera espaço: a mídia já está no Instagram (o GitHub Pages tem limite de 1 GB)
+    for f in arquivos + stories:
+        (pasta / f).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

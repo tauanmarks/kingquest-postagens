@@ -1,0 +1,65 @@
+name: Verificar cargos novos
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 8h (Brasília), todos os dias
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: "Modo teste (não publica)"
+        required: true
+        default: true
+        type: boolean
+permissions:
+  contents: write
+concurrency: publicar
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar navegador
+        run: pip install playwright pillow && python -m playwright install --with-deps chromium
+      - name: Verificar o site
+        id: ver
+        env:
+          KQ_USUARIO: ${{ secrets.KQ_USUARIO }}
+          KQ_SENHA: ${{ secrets.KQ_SENHA }}
+        run: |
+          python cargos.py | tee saida.txt
+          echo "novos=$(grep '^NOVOS=' saida.txt | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: Salvar lista e artes
+        if: inputs.teste != true
+        run: |
+          git config user.name "kingquest-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add cargos.json fila || true
+          git diff --cached --quiet || (git commit -m "Cargos: lista atualizada" && git push)
+      - name: Aguardar o GitHub Pages
+        if: steps.ver.outputs.novos != '' && inputs.teste != true
+        run: |
+          for p in $(echo "${{ steps.ver.outputs.novos }}" | tr ',' ' '); do
+            url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/$p/story.jpg"
+            for i in $(seq 1 40); do
+              code=$(curl -s -o /dev/null -w "%{http_code}" "$url"); [ "$code" = "200" ] && break; sleep 15
+            done
+            echo "$url -> $code"
+          done
+      - name: Publicar stories
+        if: steps.ver.outputs.novos != ''
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          TESTE: ${{ inputs.teste }}
+        run: |
+          for p in $(echo "${{ steps.ver.outputs.novos }}" | tr ',' ' '); do
+            if [ "$TESTE" = "true" ]; then python publicar_story.py "$p" --teste; else python publicar_story.py "$p"; fi
+          done
+      - name: Marcar como publicado
+        if: steps.ver.outputs.novos != '' && inputs.teste != true
+        run: |
+          git add fila || true
+          git diff --cached --quiet || (git commit -m "Story de cargo novo publicado" && git pull --rebase && git push)
