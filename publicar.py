@@ -83,10 +83,18 @@ def main():
         falhas = []
         for h in HORARIOS:
             if 0 <= agora.hour + agora.minute / 60 - int(h[:2]) < 4:
+                pasta = RAIZ / "fila" / agora.strftime("%Y-%m-%d") / h
+                fm = pasta / "falha.json"   # no máximo 2 tentativas, com 1 h entre elas (não insistir se a Meta bloquear)
+                f = json.loads(fm.read_text(encoding="utf-8")) if fm.exists() else {"n": 0, "t": 0}
+                if not (pasta / "publicado.json").exists() and (f["n"] >= 2 or time.time() - f["t"] < 3600):
+                    print(h, "aguardando/desistiu após falhas:", f["n"])
+                    continue
                 try:
                     publicar(argparse.Namespace(horario=h, data=agora.strftime("%Y-%m-%d"), teste=a.teste))
                 except SystemExit as e:
                     falhas.append(f"{h}: {e}")
+                    if not a.teste:
+                        fm.write_text(json.dumps({"n": f["n"] + 1, "t": time.time(), "erro": str(e)[:300]}), encoding="utf-8")
         if falhas:
             sys.exit(" | ".join(falhas))
         return
