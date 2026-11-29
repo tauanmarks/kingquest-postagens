@@ -32,7 +32,9 @@ def chamar(metodo, caminho, **params):
         with urllib.request.urlopen(req, timeout=120) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        sys.exit(f"Erro da API ({e.code}): {e.read().decode()[:500]}")
+        msg = f"Erro da API ({e.code}) em {metodo} {caminho.split('/')[-1]} {params.get('media_type', '')}: {e.read().decode()[:500]}"
+        print("::error::" + msg)   # aparece como anotação no GitHub
+        sys.exit(msg)
 
 
 def conta_ig():
@@ -54,6 +56,7 @@ def aguardar(container):
         if st.get("status_code") == "FINISHED":
             return
         if st.get("status_code") in ("ERROR", "EXPIRED"):
+            print(f"::error::Falha no processamento: {st}")
             sys.exit(f"Falha no processamento: {st}")
         time.sleep(10)
     sys.exit("Tempo esgotado esperando o Instagram processar a mídia.")
@@ -70,10 +73,27 @@ HORARIOS = {
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("horario", choices=list(HORARIOS))
+    ap.add_argument("horario", choices=list(HORARIOS) + ["pendentes"])
     ap.add_argument("--data", default=datetime.datetime.now(TZ).strftime("%Y-%m-%d"))
     ap.add_argument("--teste", action="store_true", help="mostra o que seria publicado, sem publicar")
     a = ap.parse_args()
+    if a.horario == "pendentes":
+        # o agendamento do GitHub atrasa horas: publica o que já venceu HOJE e ainda não saiu (até 4 h depois)
+        agora = datetime.datetime.now(TZ)
+        falhas = []
+        for h in HORARIOS:
+            if 0 <= agora.hour + agora.minute / 60 - int(h[:2]) < 4:
+                try:
+                    publicar(argparse.Namespace(horario=h, data=agora.strftime("%Y-%m-%d"), teste=a.teste))
+                except SystemExit as e:
+                    falhas.append(f"{h}: {e}")
+        if falhas:
+            sys.exit(" | ".join(falhas))
+        return
+    publicar(a)
+
+
+def publicar(a):
     a.tipo = HORARIOS[a.horario]
 
     pasta = RAIZ / "fila" / a.data / a.horario
@@ -123,6 +143,8 @@ def main():
     aguardar(c)
     pub = chamar("POST", f"{uid}/media_publish", creation_id=c)
     print("Publicado:", pub)
+    # marca já aqui: se algo falhar depois, o post não sai duplicado
+    marca.write_text(json.dumps({"id": pub.get("id"), "arquivos": arquivos}), encoding="utf-8")
     # carrossel: republica cada página como story (mesma arte, no formato vertical)
     stories = sorted(p.name for p in pasta.glob("story-*.jpg")) if a.tipo == "carrossel" else []
     feitos = []

@@ -1,10 +1,7 @@
 name: Publicar no Instagram
 on:
   schedule:
-    - cron: "0 12 * * *"   # 09h (Brasília) -> questão de simulado em vídeo
-    - cron: "0 15 * * *"   # 12h (Brasília) -> questão de simulado em carrossel
-    - cron: "0 19 * * *"   # 16h (Brasília) -> questão do dia em vídeo
-    - cron: "0 23 * * *"   # 20h (Brasília) -> questão da noite em carrossel
+    - cron: "7,22,37,52 * * * *"   # confere o que venceu hoje e ainda não saiu (o GitHub atrasa agendamentos)
   workflow_dispatch:
     inputs:
       horario:
@@ -30,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -39,19 +38,12 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
           EVENTO: ${{ github.event_name }}
-          AGENDA: ${{ github.event.schedule }}
           IN_HORARIO: ${{ inputs.horario }}
           IN_DATA: ${{ inputs.data }}
           IN_TESTE: ${{ inputs.teste }}
         run: |
           if [ "$EVENTO" = "schedule" ]; then
-            case "$AGENDA" in
-              "0 12 * * *") H=09h-simulado-video ;;
-              "0 15 * * *") H=12h-simulado-carrossel ;;
-              "0 19 * * *") H=16h-questao-do-dia ;;
-              *)            H=20h-questao-da-noite ;;
-            esac
-            python publicar.py $H
+            python publicar.py pendentes
           else
             ARGS="$IN_HORARIO"
             if [ -n "$IN_DATA" ]; then ARGS="$ARGS --data $IN_DATA"; fi
@@ -59,8 +51,9 @@ jobs:
             python publicar.py $ARGS
           fi
       - name: Marcar como publicado
+        if: always()
         run: |
           git config user.name "kingquest-bot"
           git config user.email "actions@users.noreply.github.com"
           git add fila || true
-          git diff --cached --quiet || (git commit -m "Marca post publicado" && git push)
+          git diff --cached --quiet || (git commit -m "Marca post publicado" && git pull --rebase && git push)
