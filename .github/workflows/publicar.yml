@@ -2,6 +2,9 @@ name: Publicar no Instagram
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"   # confere o que venceu hoje e ainda não saiu (o GitHub atrasa agendamentos)
+  push:
+    branches: [main]
+    paths: [gatilho.txt]   # acionado pela rotina na nuvem (o agendamento do GitHub atrasa)
   workflow_dispatch:
     inputs:
       horario:
@@ -42,7 +45,7 @@ jobs:
           IN_DATA: ${{ inputs.data }}
           IN_TESTE: ${{ inputs.teste }}
         run: |
-          if [ "$EVENTO" = "schedule" ]; then
+          if [ "$EVENTO" = "schedule" ] || [ "$EVENTO" = "push" ]; then
             python publicar.py pendentes
           else
             ARGS="$IN_HORARIO"
