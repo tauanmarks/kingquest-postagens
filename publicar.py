@@ -2,7 +2,6 @@
 
 Estrutura da fila (servida pelo GitHub Pages):
   fila/AAAA-MM-DD/09h-simulado-video/      video.mp4 + legenda.txt
-  fila/AAAA-MM-DD/12h-simulado-carrossel/  carrossel-1.jpg ... -N + legenda.txt
   fila/AAAA-MM-DD/16h-questao-do-dia/      video.mp4 + legenda.txt
   fila/AAAA-MM-DD/20h-questao-da-noite/    carrossel-1.jpg ... -N + legenda.txt
 
@@ -65,7 +64,6 @@ def aguardar(container):
 # horários (Brasília) -> pasta dentro de fila/AAAA-MM-DD/
 HORARIOS = {
     "09h-simulado-video": "video",       # questão de simulado em vídeo
-    "12h-simulado-carrossel": "carrossel",  # questão de simulado em carrossel
     "16h-questao-do-dia": "video",       # questão do dia em vídeo
     "20h-questao-da-noite": "carrossel",  # questão da noite em carrossel
 }

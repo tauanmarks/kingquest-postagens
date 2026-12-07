@@ -12,7 +12,7 @@ on:
         required: true
         default: pendentes
         type: choice
-        options: [pendentes, 09h-simulado-video, 12h-simulado-carrossel, 16h-questao-do-dia, 20h-questao-da-noite]
+        options: [pendentes, 09h-simulado-video, 16h-questao-do-dia, 20h-questao-da-noite]
       data:
         description: "AAAA-MM-DD (vazio = hoje)"
         required: false
